@@ -12,6 +12,7 @@
   [![Downloads](https://img.shields.io/pypi/dm/qiskit-addon-utils.svg?label=Downloads)](https://pypi.org/project/qiskit-addon-utils/)
   [![Tests](https://github.com/Qiskit/qiskit-addon-utils/actions/workflows/test_latest_versions.yml/badge.svg)](https://github.com/Qiskit/qiskit-addon-utils/actions/workflows/test_latest_versions.yml)
   [![Coverage](https://coveralls.io/repos/github/Qiskit/qiskit-addon-utils/badge.svg?branch=main)](https://coveralls.io/github/Qiskit/qiskit-addon-utils?branch=main)
+</div>
 
 # Qiskit addon utilities
 
