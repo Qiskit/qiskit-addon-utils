@@ -139,7 +139,8 @@ def executor_expectation_values(
         bool_array, basis_dict, net_signs = _apply_pec_signs(bool_array, basis_dict, pauli_signs)
         # For PEC, we will need to multiply by gamma later when computing expectation values.
         if gamma_factor is None:
-            # If gamma not provided, estimate it empirically, for each requested expectation value:
+            # If gamma not provided, estimate it empirically, for each requested expectation value.
+            # The remaining axes include `meas_basis_axis`.
             gamma_factor = 1 / (1 - 2 * np.mean(net_signs, axis=avg_axis))
     elif gamma_factor is None:
         gamma_factor = 1.0
@@ -184,12 +185,14 @@ def executor_expectation_values(
             rescale_each_observable=basis_rescale_factors,
         )
 
-        # Append axis for observables being evaluated (to match axis in `means`):
-        if not isinstance(gamma_factor, float):
-            gamma_factor = gamma_factor[..., np.newaxis]
-        means = gamma_factor * means
+        gamma_this_basis = gamma_factor
+        if np.ndim(gamma_factor) > 0:
+            # Take the element for this basis, and append axis for observables being evaluated
+            # (to match axis in `means`):
+            gamma_this_basis = np.asarray(gamma_factor)[idx][..., np.newaxis]
+        means = gamma_this_basis * means
         # Propagate uncertainties:
-        variances = (gamma_factor * standard_errs) ** 2
+        variances = (gamma_this_basis * standard_errs) ** 2
         # Move observable axis from end to front:
         mean_each_observable += np.moveaxis(means, -1, 0)
         var_each_observable += np.moveaxis(variances, -1, 0)
