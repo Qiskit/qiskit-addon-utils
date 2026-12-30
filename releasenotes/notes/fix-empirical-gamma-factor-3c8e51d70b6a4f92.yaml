@@ -1,0 +1,6 @@
+---
+fixes:
+  - |
+    Fixed :func:`.executor_expectation_values` raising a ``ValueError``, or using the factor of the
+    wrong measurement basis, when ``pauli_signs`` is given and ``gamma_factor`` is ``None``. Each
+    measurement basis is now rescaled by its own empirical factor.

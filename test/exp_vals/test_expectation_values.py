@@ -605,6 +605,67 @@ class TestExecutorExpectationValuesInputValidation(unittest.TestCase):
         self.assertIsInstance(result[0], tuple)
         self.assertEqual(len(result[0]), 2)
 
+    def test_gamma_factor_from_pauli_signs(self):
+        """Test the empirical gamma factor against the one computed by hand for each basis."""
+        rng = np.random.default_rng(7)
+        num_bases, num_twirls = 2, 6
+        observables = [
+            SparsePauliOp(["ZZ", "XX"], [1.0, 0.5]),
+            SparsePauliOp("IZ"),
+            SparsePauliOp("XI"),
+        ]
+        bases = ["ZZ", "XX"]
+        # One and two negative samples out of six:
+        pauli_signs = np.zeros((num_bases, num_twirls, 3), dtype=bool)
+        pauli_signs[0, 0, 1] = pauli_signs[1, 2, 0] = pauli_signs[1, 5, 2] = True
+        gammas = [1 / (1 - 2 / 6), 1 / (1 - 4 / 6)]
+        for extra_shape in ((), (4,)):
+            bool_array = rng.integers(
+                2, size=(num_bases, num_twirls, *extra_shape, 50, 2), dtype=bool
+            )
+            signs = np.broadcast_to(
+                pauli_signs.reshape(num_bases, num_twirls, *(1 for _ in extra_shape), 3),
+                (num_bases, num_twirls, *extra_shape, 3),
+            )
+            with self.subTest(extra_shape=extra_shape):
+                result = executor_expectation_values(
+                    bool_array,
+                    (observables, bases),
+                    meas_basis_axis=0,
+                    avg_axis=1,
+                    pauli_signs=signs,
+                )
+                mean = np.zeros((len(observables), *extra_shape))
+                var = np.zeros_like(mean)
+                for idx, (basis, gamma) in enumerate(zip(bases, gammas)):
+                    terms = [
+                        SparsePauliOp(["ZZ"]) if basis == "ZZ" else SparsePauliOp(["XX"], [0.5]),
+                        SparsePauliOp("IZ") if basis == "ZZ" else None,
+                        SparsePauliOp("XI") if basis == "XX" else None,
+                    ]
+                    part = executor_expectation_values(
+                        bool_array[idx],
+                        {Pauli(basis): terms},
+                        avg_axis=0,
+                        pauli_signs=signs[idx],
+                        gamma_factor=gamma,
+                    )
+                    mean += np.array([p[0] for p in part])
+                    var += np.array([p[1] for p in part])
+                np.testing.assert_allclose([r[0] for r in result], mean)
+                np.testing.assert_allclose([r[1] for r in result], var)
+
+    def test_gamma_factor_from_pauli_signs_single_basis(self):
+        """Test the empirical gamma factor when there is no measurement basis axis."""
+        bool_array = np.random.default_rng(1).integers(2, size=(4, 50, 2), dtype=bool)
+        pauli_signs = np.array([[True], [False], [False], [False]])
+        args = (bool_array, {Pauli("ZZ"): [SparsePauliOp("ZZ"), SparsePauliOp("IZ")]})
+        kwargs = {"avg_axis": 0, "pauli_signs": pauli_signs}
+        np.testing.assert_allclose(
+            executor_expectation_values(*args, **kwargs),
+            executor_expectation_values(*args, gamma_factor=2.0, **kwargs),
+        )
+
 
 class TestExecutorExpectationValuesSimple(unittest.TestCase):
     """Test certain simple cases of executor_expectation_values function."""
